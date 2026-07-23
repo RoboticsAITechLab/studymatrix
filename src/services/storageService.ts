@@ -1,4 +1,4 @@
-import { Subject, TimetableSlot, AlarmConfig, StudyTask, ActivityLog, UserStats } from '../types';
+import { Subject, TimetableSlot, AlarmConfig, StudyTask, ActivityLog, UserStats, AppNotification } from '../types';
 
 const STORAGE_KEYS = {
   SUBJECTS: 'studymatrix_subjects_v2',
@@ -7,6 +7,7 @@ const STORAGE_KEYS = {
   TASKS: 'studymatrix_tasks_v2',
   LOGS: 'studymatrix_logs_v2',
   STATS: 'studymatrix_stats_v2',
+  NOTIFICATIONS: 'studymatrix_notifications_v2',
 };
 
 // Initial Seed Data for Student Productivity
@@ -252,6 +253,22 @@ class StorageService {
 
     this.saveUserStats(stats);
     return { stats, levelUp };
+  }
+
+  public getNotifications(): AppNotification[] {
+    const data = localStorage.getItem(STORAGE_KEYS.NOTIFICATIONS);
+    return data ? JSON.parse(data) : [];
+  }
+
+  public addNotification(notif: AppNotification): AppNotification[] {
+    const list = this.getNotifications();
+    list.unshift(notif);
+    localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify(list.slice(0, 50)));
+    return list;
+  }
+
+  public clearNotifications() {
+    localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify([]));
   }
 }
 

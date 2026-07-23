@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { TimetableSlot, Subject, AlarmConfig, StudyTask, ActivityLog, UserStats } from '../types';
+import { TimetableSlot, Subject, AlarmConfig, StudyTask, ActivityLog, UserStats, AppNotification } from '../types';
 import { storageService } from '../services/storageService';
 import { notificationService } from '../services/notificationService';
 import { TimetableScreen } from './TimetableScreen';
@@ -50,6 +50,9 @@ export const MobileFrame: React.FC = () => {
   const [updateStatus, setUpdateStatus] = useState<'idle' | 'checking' | 'available' | 'downloading' | 'ready'>('idle');
   const [updateProgress, setUpdateProgress] = useState(0);
   const [newVersion, setNewVersion] = useState('1.0.0');
+
+  // In-app Notification State
+  const [activeNotification, setActiveNotification] = useState<AppNotification | null>(null);
 
   // Triggered Alarm State
   const [triggeredSlot, setTriggeredSlot] = useState<TimetableSlot | null>(null);
@@ -132,7 +135,33 @@ export const MobileFrame: React.FC = () => {
   };
 
   const handleTriggerTestAlarm = (slot: TimetableSlot) => {
-    setTriggeredSlot(slot);
+    const alarmConfig = storageService.getAlarmBySlotId(slot.id);
+    const isFullScreen = alarmConfig?.isFullScreenAlarm ?? true;
+
+    if (isFullScreen) {
+      setTriggeredSlot(slot);
+    } else {
+      const subject = getSubjectForSlot(slot);
+      const notif = notificationService.scheduleAlarm(slot.id, subject.name, slot.startTime, alarmConfig);
+      
+      // Save notification to IndexedDB/LocalStorage
+      storageService.addNotification(notif);
+      
+      // Play a soft preview ringtone tone for standard notification (e.g. chime)
+      notificationService.playRingtoneSound(alarmConfig?.ringtone || 'chime', alarmConfig?.customAudioData);
+      setTimeout(() => {
+        notificationService.stopRingtoneSound();
+      }, 2500);
+
+      // Trigger the slide-down banner
+      setActiveNotification(notif);
+      notificationService.triggerHapticFeedback([80, 80]);
+
+      // Auto-hide the banner
+      setTimeout(() => {
+        setActiveNotification(null);
+      }, 4500);
+    }
   };
 
   const handleDismissAlarm = () => {
@@ -195,6 +224,30 @@ export const MobileFrame: React.FC = () => {
           className="absolute inset-0 bg-black pointer-events-none z-50 transition-opacity"
           style={{ opacity: (100 - screenBrightness) / 100 * 0.8 }}
         />
+
+        {/* In-App Notification Dropdown Banner */}
+        {activeNotification && (
+          <div 
+            onClick={() => {
+              setActiveNotification(null);
+              setActiveTab('activity');
+            }}
+            className="absolute top-12 left-3 right-3 z-45 bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-md text-white border border-indigo-500/30 p-3.5 rounded-2xl flex items-start gap-3 shadow-xl cursor-pointer hover:border-indigo-500 active:scale-[0.99] transition-all animate-in slide-in-from-top duration-300"
+          >
+            <div className="w-8 h-8 rounded-xl bg-indigo-650/20 border border-indigo-500 flex items-center justify-center text-indigo-400">
+              <Bell className="w-4 h-4 animate-bounce" />
+            </div>
+            <div className="flex-1 space-y-0.5 text-left">
+              <h4 className="text-[11px] font-extrabold text-white flex justify-between items-center">
+                <span>{activeNotification.title}</span>
+                <span className="text-[9px] text-slate-400 font-mono font-semibold">Just Now</span>
+              </h4>
+              <p className="text-[10px] text-slate-350 leading-normal font-medium">
+                {activeNotification.body}
+              </p>
+            </div>
+          </div>
+        )}
         
         {/* Status Bar */}
         <div
