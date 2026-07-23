@@ -1,0 +1,6 @@
+{
+  "name": "StudyMatrix",
+  "description": "Student productivity app with timetable, subjects, alarms, tasks, and activity logging",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
