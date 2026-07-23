@@ -55,13 +55,13 @@ export const AlarmOverlayModal: React.FC<AlarmOverlayModalProps> = ({
 
   useEffect(() => {
     // Start Alarm Ringtone and Haptics when overlay opens
-    notificationService.playRingtoneSound(ringtone);
+    notificationService.playRingtoneSound(ringtone, alarmConfig?.customAudioData);
     notificationService.triggerHapticFeedback([200, 100, 200, 100, 300]);
 
     return () => {
       notificationService.stopRingtoneSound();
     };
-  }, [ringtone]);
+  }, [ringtone, alarmConfig?.customAudioData]);
 
   const verifyMathAnswer = () => {
     const parsed = parseInt(userAnswer.trim(), 10);

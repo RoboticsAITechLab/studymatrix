@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { TimetableSlot, Subject, DayOfWeek, SlotType, AlarmConfig } from '../types';
 import { storageService } from '../services/storageService';
 import { notificationService } from '../services/notificationService';
-import { Plus, Clock, MapPin, ExternalLink, Bell, BellOff, Trash2, Edit2, Play, BookOpen, AlertCircle, X, Calendar, List, AlertTriangle } from 'lucide-react';
+import { Plus, Clock, MapPin, ExternalLink, Bell, BellOff, Trash2, Edit2, Play, BookOpen, AlertCircle, X, Calendar, List, AlertTriangle, Volume2 } from 'lucide-react';
 
 interface TimetableScreenProps {
   slots: TimetableSlot[];
@@ -18,7 +18,8 @@ const RINGTONES = [
   { id: 'digital', name: '📟 Retro Digital' },
   { id: 'chime', name: '🎵 Gentle Chime' },
   { id: 'gentle', name: '🍃 Soft Breeze' },
-  { id: 'epic', name: '🎻 Epic Orchestral' }
+  { id: 'epic', name: '🎻 Epic Orchestral' },
+  { id: 'custom', name: '📂 Custom Upload (.mp3)' }
 ];
 
 const CHALLENGES = [
@@ -52,6 +53,28 @@ export const TimetableScreen: React.FC<TimetableScreenProps> = ({
   const [formFullScreen, setFormFullScreen] = useState<boolean>(true);
   const [formRingtone, setFormRingtone] = useState<string>('bell');
   const [formChallengeType, setFormChallengeType] = useState<'none' | 'math' | 'shake'>('none');
+  const [formCustomAudio, setFormCustomAudio] = useState<string>('');
+
+  const playPreview = (ringtoneType: string, customAudio?: string) => {
+    notificationService.playRingtoneSound(ringtoneType, customAudio || formCustomAudio);
+    setTimeout(() => {
+      notificationService.stopRingtoneSound();
+    }, 3000);
+  };
+
+  const handleAudioUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const result = event.target?.result as string;
+      if (result) {
+        setFormCustomAudio(result);
+        playPreview('custom', result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const getSubject = (subjectId: string): Subject => {
     return subjects.find(s => s.id === subjectId) || {
@@ -98,6 +121,7 @@ export const TimetableScreen: React.FC<TimetableScreenProps> = ({
     setFormPreAlert(10);
     setFormFullScreen(true);
     setFormRingtone('bell');
+    setFormCustomAudio('');
     setFormChallengeType('none');
     setIsBottomSheetOpen(true);
   };
@@ -118,6 +142,7 @@ export const TimetableScreen: React.FC<TimetableScreenProps> = ({
     setFormPreAlert(alarm?.preAlertMinutes || 10);
     setFormFullScreen(alarm?.isFullScreenAlarm ?? true);
     setFormRingtone(alarm?.ringtone || 'bell');
+    setFormCustomAudio(alarm?.customAudioData || '');
     setFormChallengeType(alarm?.challengeType || 'none');
 
     setIsBottomSheetOpen(true);
@@ -160,6 +185,7 @@ export const TimetableScreen: React.FC<TimetableScreenProps> = ({
         preAlertMinutes: formPreAlert,
         isFullScreenAlarm: formFullScreen,
         ringtone: formRingtone,
+        customAudioData: formRingtone === 'custom' ? formCustomAudio : undefined,
         challengeType: formChallengeType,
         enabled: true
       });
@@ -179,6 +205,7 @@ export const TimetableScreen: React.FC<TimetableScreenProps> = ({
         preAlertMinutes: formPreAlert,
         isFullScreenAlarm: formFullScreen,
         ringtone: formRingtone,
+        customAudioData: formRingtone === 'custom' ? formCustomAudio : undefined,
         challengeType: formChallengeType,
         enabled: true
       });
@@ -682,18 +709,56 @@ export const TimetableScreen: React.FC<TimetableScreenProps> = ({
                 {/* Alarm Ringtone Select */}
                 <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">
                   <span>Alarm Ringtone</span>
-                  <select
-                    value={formRingtone}
-                    onChange={e => setFormRingtone(e.target.value)}
-                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold"
-                  >
-                    {RINGTONES.map(tone => (
-                      <option key={tone.id} value={tone.id}>
-                        {tone.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center gap-1.5 font-semibold">
+                    <select
+                      value={formRingtone}
+                      onChange={e => {
+                        const val = e.target.value;
+                        setFormRingtone(val);
+                        if (val !== 'custom') {
+                          playPreview(val);
+                        } else if (formCustomAudio) {
+                          playPreview('custom', formCustomAudio);
+                        }
+                      }}
+                      className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold"
+                    >
+                      {RINGTONES.map(tone => (
+                        <option key={tone.id} value={tone.id}>
+                          {tone.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => playPreview(formRingtone, formRingtone === 'custom' ? formCustomAudio : undefined)}
+                      className="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800"
+                      title="Play Preview"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
+
+                {/* Custom Audio Upload input */}
+                {formRingtone === 'custom' && (
+                  <div className="space-y-1.5 p-2.5 rounded-xl bg-slate-100/50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 text-[10px]">
+                    <div className="flex justify-between items-center text-slate-700 dark:text-slate-355 font-semibold">
+                      <span>Upload Custom Audio File</span>
+                      {formCustomAudio ? (
+                        <span className="text-emerald-500 font-bold">✓ Audio Loaded</span>
+                      ) : (
+                        <span className="text-slate-400">No file selected</span>
+                      )}
+                    </div>
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      onChange={handleAudioUpload}
+                      className="w-full text-[10px] text-slate-500 dark:text-slate-400 file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-[10px] file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+                    />
+                  </div>
+                )}
 
                 {/* Alarm Challenge Select */}
                 <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">

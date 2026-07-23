@@ -26,7 +26,8 @@ export interface AlarmConfig {
   slotId: string;
   preAlertMinutes: number; // e.g. 5, 10, 15, 30
   isFullScreenAlarm: boolean; // Triggers full-screen alert overlay
-  ringtone: string; // 'bell' | 'digital' | 'chime' | 'gentle' | 'epic'
+  ringtone: string; // 'bell' | 'digital' | 'chime' | 'gentle' | 'epic' | 'custom'
+  customAudioData?: string; // Base64 data URL
   enabled: boolean;
   challengeType?: 'none' | 'math' | 'shake';
 }

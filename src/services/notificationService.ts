@@ -30,6 +30,7 @@ export const NOTIFICATION_CHANNELS: Record<string, NotificationChannelConfig> = 
 class NotificationService {
   private activeAudioContext: AudioContext | null = null;
   private currentOscillator: OscillatorNode | null = null;
+  private currentAudioElement: HTMLAudioElement | null = null;
   private isAlarmRinging: boolean = false;
 
   // Track permissions state
@@ -88,14 +89,30 @@ class NotificationService {
   }
 
   /**
-   * Synthesize alarm ringtone audio using Web Audio API
+   * Synthesize alarm ringtone audio using Web Audio API or play custom file
    */
-  public playRingtoneSound(ringtoneType: string = 'bell') {
+  public playRingtoneSound(ringtoneType: string = 'bell', customAudioData?: string) {
     this.stopRingtoneSound();
     if (this.isDndActive) {
       console.log('[Android Alarm Muted] DND is active');
       return;
     }
+
+    if (ringtoneType === 'custom' && customAudioData) {
+      try {
+        this.currentAudioElement = new Audio(customAudioData);
+        this.currentAudioElement.loop = true;
+        this.currentAudioElement.volume = 0.8;
+        this.currentAudioElement.play().catch(e => {
+          console.error('Custom audio element play failed:', e);
+        });
+        this.isAlarmRinging = true;
+      } catch (err) {
+        console.error('Failed to initialize custom audio element:', err);
+      }
+      return;
+    }
+
     try {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
@@ -145,6 +162,14 @@ class NotificationService {
 
   public stopRingtoneSound() {
     this.isAlarmRinging = false;
+    
+    if (this.currentAudioElement) {
+      try {
+        this.currentAudioElement.pause();
+      } catch (e) {}
+      this.currentAudioElement = null;
+    }
+
     if (this.currentOscillator) {
       try {
         this.currentOscillator.stop();
